@@ -651,9 +651,46 @@ func (c *Condition) runeWidthSum(s string) (int, bool) {
 	return width, true
 }
 
+// fits reports whether StringWidth(s) <= w. A string longer than w bytes is
+// measured only until the width passes w: widths are never negative, so the
+// rest of s cannot bring it back.
+func (c *Condition) fits(s string, w int) bool {
+	if c == nil || len(s) <= w {
+		// A nil c keeps to what StringWidth does with it, and a string this
+		// short has little to gain from stopping early.
+		return c.StringWidth(s) <= w
+	}
+	// ASCII first, by the rule of the fast path of StringWidth.
+	width, i := 0, 0
+	for ; i < len(s) && s[i] < utf8.RuneSelf; i++ {
+		if b := s[i]; b >= 0x20 && b != 0x7F {
+			if width++; width > w {
+				return false
+			}
+		}
+	}
+	for _, r := range s[i:] {
+		if isJoiner(r) {
+			// Runes stop being clusters: measure s again by clusters.
+			width = 0
+			g := graphemes.FromString(clusterText(s))
+			for g.Next() && g.Start() < len(s) {
+				if width += c.graphemeWidth(g.Value()); width > w {
+					return false
+				}
+			}
+			return true
+		}
+		if width += c.RuneWidth(r); width > w {
+			return false
+		}
+	}
+	return width <= w
+}
+
 // Truncate return string truncated with w cells
 func (c *Condition) Truncate(s string, w int, tail string) string {
-	if c.StringWidth(s) <= w {
+	if c.fits(s, w) {
 		return s
 	}
 	w -= c.StringWidth(tail)
