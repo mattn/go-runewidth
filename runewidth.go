@@ -439,18 +439,16 @@ func (c *Condition) runeWidthSlow(r rune) int {
 // If options in c is changed, CreateLUT should be called again.
 func (c *Condition) CreateLUT() {
 	const max = 0x110000
-	lut := c.combinedLut
-	if len(c.combinedLut) != 0 {
-		if c.lutEastAsianWidth == c.EastAsianWidth && c.lutStrictEmojiNeutral == c.StrictEmojiNeutral {
-			// The table still matches the flags, so rebuilding it
-			// would produce the same bytes.
-			return
-		}
-		// Remove so we don't use it.
-		c.combinedLut = nil
-	} else {
-		lut = make([]byte, max/2)
+	if len(c.combinedLut) != 0 &&
+		c.lutEastAsianWidth == c.EastAsianWidth &&
+		c.lutStrictEmojiNeutral == c.StrictEmojiNeutral {
+		return
 	}
+
+	// A copy of c may still use the old table. Build a new one without
+	// consulting or overwriting the old entries.
+	c.combinedLut = nil
+	lut := make([]byte, max/2)
 	for i := range lut {
 		i32 := int32(i * 2)
 		x0 := c.RuneWidth(i32)
