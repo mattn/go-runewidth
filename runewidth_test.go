@@ -1101,6 +1101,19 @@ func clusterTruncatePrefix(c *Condition, s string, w int, prefix string) string 
 	return prefix + s[pos:]
 }
 
+func TestFitsMatchesStringWidth(t *testing.T) {
+	for _, c := range []*Condition{{}, {EastAsianWidth: true, StrictEmojiNeutral: true}} {
+		for _, s := range fastPathStrings(2, 20000) {
+			sw := c.StringWidth(s)
+			for _, w := range []int{-1, 0, sw - 1, sw, sw + 1, len(s)} {
+				if got, want := c.fits(s, w), sw <= w; got != want {
+					t.Fatalf("fits(%q, %d) = %v, StringWidth = %d", s, w, got, sw)
+				}
+			}
+		}
+	}
+}
+
 func TestTruncateMatchesClusterLoop(t *testing.T) {
 	r := rand.New(rand.NewSource(4))
 	for _, c := range []*Condition{{}, {EastAsianWidth: true, StrictEmojiNeutral: true}} {
