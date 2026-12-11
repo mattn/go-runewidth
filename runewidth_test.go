@@ -745,6 +745,21 @@ func TestCreateLUTRebuildsAfterFlagChange(t *testing.T) {
 	}
 }
 
+func TestCreateLUTOnCopiedCondition(t *testing.T) {
+	narrow := Condition{StrictEmojiNeutral: true}
+	narrow.CreateLUT()
+	wide := narrow
+	wide.EastAsianWidth = true
+	wide.CreateLUT()
+
+	if got := wide.StringWidth("A±B"); got != 4 {
+		t.Errorf("width with copied condition = %d, want 4", got)
+	}
+	if got := narrow.StringWidth("A±B"); got != 3 {
+		t.Errorf("width with original condition = %d, want 3", got)
+	}
+}
+
 func TestCreateLUTSkipsRebuildWhenFlagsUnchanged(t *testing.T) {
 	savedEA, savedSEN := DefaultCondition.EastAsianWidth, DefaultCondition.StrictEmojiNeutral
 	savedLut := DefaultCondition.combinedLut
