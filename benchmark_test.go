@@ -234,6 +234,22 @@ func BenchmarkWrap(b *testing.B) {
 	}
 }
 
+func BenchmarkWrapShort(b *testing.B) {
+	for _, in := range []struct{ name, s string }{
+		{"ascii", "The quick brown fox jumps over the lazy dog."},
+		{"cjk", "吾輩は猫である。名前はまだ無い。"},
+		{"emoji", "hello 👨‍👩‍👧‍👦 world 👩🏽"},
+	} {
+		b.Run(in.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				benchStringSink = Wrap(in.s, 80)
+			}
+		})
+	}
+}
+
 func BenchmarkTruncate(b *testing.B) {
 	for _, in := range benchWrapInputs {
 		b.Run(in.name, func(b *testing.B) {
