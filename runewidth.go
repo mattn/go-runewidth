@@ -895,6 +895,9 @@ func (c *Condition) wrapRunes(s string, w int) (string, bool) {
 func (c *Condition) Wrap(s string, w int) string {
 	// ASCII fast path: no grapheme clustering needed for pure ASCII
 	if isASCII(s) {
+		if len(s) <= w {
+			return s
+		}
 		width := 0
 		var out strings.Builder
 		// max keeps the capacity hint from dividing by zero when w is 0;
@@ -931,6 +934,13 @@ func (c *Condition) Wrap(s string, w int) string {
 		}
 		return out.String()
 	}
+	// In valid UTF-8, ASCII takes at most one cell and a wider rune
+	// takes at least two bytes. An invalid byte, however, can decode
+	// to U+FFFD and take two cells in East Asian mode.
+	if len(s) <= w && c != nil && utf8.ValidString(s) {
+		return s
+	}
+
 	// Runes first, as in StringWidth. Reaching a rune that can join a
 	// cluster throws the wrapped text away and starts over on the
 	// segmenter, which is the uncommon case.
