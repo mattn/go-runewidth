@@ -758,6 +758,9 @@ func endsCluster(s string, i int) bool {
 
 // TruncateLeft cuts w cells from the beginning of the `s`.
 func (c *Condition) TruncateLeft(s string, w int, prefix string) string {
+	if w == 0 {
+		return prefix + s
+	}
 	if c.StringWidth(s) <= w {
 		return prefix
 	}
