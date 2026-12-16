@@ -448,6 +448,9 @@ var truncatelefttests = []struct {
 	prefix string
 	out    string
 }{
+	{"\tword", 0, ">", ">\tword"},
+	{"\n", 0, "", "\n"},
+	{"\u200b界", 0, "", "\u200b界"},
 	{"source", 4, "", "ce"},
 	{"source", 4, "...", "...ce"},
 	{"あいうえお", 6, "", "えお"},
@@ -1071,6 +1074,9 @@ func clusterTruncate(c *Condition, s string, w int, tail string) string {
 }
 
 func clusterTruncateLeft(c *Condition, s string, w int, prefix string) string {
+	if w == 0 {
+		return prefix + s
+	}
 	if c.StringWidth(s) <= w {
 		return prefix
 	}
