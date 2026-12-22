@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"os/exec"
 	"sort"
 	"strings"
 	"sync"
@@ -110,15 +111,45 @@ func TestRuneWidthChecksums(t *testing.T) {
 }
 
 func TestStrictWidthLUT(t *testing.T) {
-	buildStrictWidthLUT()
+	buildStrictWidthLUT(false)
+	buildStrictWidthLUT(true)
 	lut := &strictWidthLUT
 	for r := rune(0); r <= utf8.MaxRune; r++ {
-		if got, want := int(lut[0][r]), runeWidthNoLUT(r, false, true); got != want {
+		if got, want := int(lut[0].width[r]), runeWidthNoLUT(r, false, true); got != want {
 			t.Errorf("strictWidthLUT[0][%U] = %d, want %d", r, got, want)
 		}
-		if got, want := int(lut[1][r]), runeWidthNoLUT(r, true, true); got != want {
+		if got, want := int(lut[1].width[r]), runeWidthNoLUT(r, true, true); got != want {
 			t.Errorf("strictWidthLUT[1][%U] = %d, want %d", r, got, want)
 		}
+	}
+}
+
+// TestStrictWidthLUTPlanes checks that a condition builds only the plane
+// of strictWidthLUT it reads, and a condition that reads none builds none.
+// It runs in a process of its own, where no other test built a plane.
+func TestStrictWidthLUTPlanes(t *testing.T) {
+	if os.Getenv("RUNEWIDTH_TEST_PLANES") == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestStrictWidthLUTPlanes$")
+		cmd.Env = append(os.Environ(), "RUNEWIDTH_TEST_PLANES=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return
+	}
+	built := func() [2]bool {
+		return [2]bool{strictWidthLUT[0].limit.Load() == 0x110000, strictWidthLUT[1].limit.Load() == 0x110000}
+	}
+	loose := &Condition{EastAsianWidth: true, StrictEmojiNeutral: false}
+	if w := loose.RuneWidth(0x3042); w != 2 || built() != [2]bool{} {
+		t.Fatalf("a condition that reads no plane: width %d, planes built %v", w, built())
+	}
+	c := &Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+	if w := c.RuneWidth(0x3042); w != 2 || built() != [2]bool{true, false} {
+		t.Fatalf("EastAsianWidth = false: width %d, planes built %v", w, built())
+	}
+	c.EastAsianWidth = true
+	if w := c.RuneWidth(0x2160); w != 2 || built() != [2]bool{true, true} {
+		t.Fatalf("EastAsianWidth = true: width %d, planes built %v", w, built())
 	}
 }
 
