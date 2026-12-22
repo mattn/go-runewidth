@@ -418,37 +418,44 @@ func NewCondition() *Condition {
 // RuneWidth returns the number of cells in r.
 // See http://www.unicode.org/reports/tr11/
 func (c *Condition) RuneWidth(r rune) int {
-	// This one compare doubles as the range check and the lazy-LUT check:
-	// out-of-range runes and runes above the built portion of the plane
-	// of strictWidthLUT for the condition both take the slow path. Once
-	// that plane is fully built its limit is 0x110000 and only invalid
-	// runes go slow.
-	plane := &strictWidthLUT[lutPlane(c.EastAsianWidth)]
-	if uint32(r) >= uint32(plane.limit.Load()) {
-		return c.runeWidthSlow(r)
-	}
+	// combinedLut covers every valid rune, so it needs no plane of
+	// strictWidthLUT and its bounds check is also the range check.
 	if len(c.combinedLut) > 0 {
-		return int(c.combinedLut[r>>1]>>(uint(r&1)*4)) & 3
+		if i := uint32(r) >> 1; int(i) < len(c.combinedLut) {
+			return int(c.combinedLut[i]>>(uint(r&1)*4)) & 3
+		}
+		return 0
 	}
+	// The compare with the limit doubles as the range check and the
+	// lazy-LUT check: once a plane is fully built its limit is 0x110000 and
+	// only invalid runes go slow. The planes are read in separate branches
+	// so that each is at a constant address: selecting the plane first makes
+	// every lookup wait for the selection.
 	if c.StrictEmojiNeutral {
-		return int(plane.width[r])
+		if c.EastAsianWidth {
+			if uint32(r) < uint32(strictWidthLUT[1].limit.Load()) {
+				return int(strictWidthLUT[1].width[r])
+			}
+		} else if uint32(r) < uint32(strictWidthLUT[0].limit.Load()) {
+			return int(strictWidthLUT[0].width[r])
+		}
+		return runeWidthSlow(r, c.EastAsianWidth)
 	}
-	return runeWidthNoLUT(r, c.EastAsianWidth, c.StrictEmojiNeutral)
+	if uint32(r) > 0x10FFFF {
+		return 0
+	}
+	return runeWidthNoLUT(r, c.EastAsianWidth, false)
 }
 
-func (c *Condition) runeWidthSlow(r rune) int {
+// runeWidthSlow handles the runes that are not in the built portion of the
+// plane of strictWidthLUT for eastAsian. Only a condition that reads the
+// plane gets here, so it is the one that builds it.
+func runeWidthSlow(r rune, eastAsian bool) int {
 	if r < 0 || r > 0x10FFFF {
 		return 0
 	}
-	if len(c.combinedLut) > 0 {
-		return int(c.combinedLut[r>>1]>>(uint(r&1)*4)) & 3
-	}
-	if c.StrictEmojiNeutral {
-		// Only a condition that reads the plane builds it.
-		buildStrictWidthLUT(c.EastAsianWidth)
-		return int(strictWidthLUT[lutPlane(c.EastAsianWidth)].width[r])
-	}
-	return runeWidthNoLUT(r, c.EastAsianWidth, c.StrictEmojiNeutral)
+	buildStrictWidthLUT(eastAsian)
+	return int(strictWidthLUT[lutPlane(eastAsian)].width[r])
 }
 
 // CreateLUT will create an in-memory lookup table of 557056 bytes for faster operation.
