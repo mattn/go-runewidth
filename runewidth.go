@@ -294,6 +294,10 @@ func runeWidthNoLUT(r rune, eastAsian, strictEmojiNeutral bool) int {
 			return 0
 		case inTable(r, doublewidth):
 			return 2
+		case !strictEmojiNeutral && inTable(r, emoji):
+			// A font that draws emoji-neutral runes two cells wide
+			// does so in any locale, not only in East Asian ones.
+			return 2
 		default:
 			return 1
 		}

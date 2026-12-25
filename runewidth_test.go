@@ -320,6 +320,39 @@ func TestRuneWidth(t *testing.T) {
 	}
 }
 
+// TestStrictEmojiNeutralWithoutEastAsianWidth checks that turning
+// StrictEmojiNeutral off widens emoji-neutral runes in a non-East-Asian
+// locale too: the flag is about fonts that draw those runes two cells
+// wide, which is not specific to CJK locales.
+func TestStrictEmojiNeutralWithoutEastAsianWidth(t *testing.T) {
+	for _, lut := range []bool{false, true} {
+		strict := &Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+		loose := &Condition{EastAsianWidth: false, StrictEmojiNeutral: false}
+		if lut {
+			strict.CreateLUT()
+			loose.CreateLUT()
+		}
+		for _, r := range "☺♦♥‼↔☀❤👁" {
+			if got := strict.RuneWidth(r); got != 1 {
+				t.Errorf("LUT=%v: strict RuneWidth(%q) = %d, want 1", lut, r, got)
+			}
+			if got := loose.RuneWidth(r); got != 2 {
+				t.Errorf("LUT=%v: loose RuneWidth(%q) = %d, want 2", lut, r, got)
+			}
+		}
+		// Runes outside the emoji table keep their width: the keycap
+		// bases and © are only wide with an emoji presentation selector.
+		for _, r := range "#*0123456789©" {
+			if got := loose.RuneWidth(r); got != 1 {
+				t.Errorf("LUT=%v: loose RuneWidth(%q) = %d, want 1", lut, r, got)
+			}
+		}
+		if got := loose.StringWidth("a❤b"); got != 4 {
+			t.Errorf("LUT=%v: loose StringWidth(%q) = %d, want 4", lut, "a❤b", got)
+		}
+	}
+}
+
 var isambiguouswidthtests = []struct {
 	in  rune
 	out bool
