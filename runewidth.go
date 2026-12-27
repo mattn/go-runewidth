@@ -595,15 +595,21 @@ func (c *Condition) graphemeWidth(cluster string) int {
 	// these runes with an emoji form, as it lists U+2764. A terminal can
 	// still draw such a pair as a plain digit, one cell wide, because the
 	// keycap glyph needs the U+20E3.
-	if next, _ := utf8.DecodeRuneInString(cluster[size:]); next == 0xFE0F && inTable(r, emojiForm) {
-		return 2
-	}
 	width, glyph := 0, -1
-	for _, r := range cluster {
-		w := c.RuneWidth(r)
-		if glyph < 0 && r >= 0x1100 && startsGlyph(r) {
-			glyph = 0
+	for i := 0; i < len(cluster); {
+		r, sz := utf8.DecodeRuneInString(cluster[i:])
+		i += sz
+		if glyph < 0 {
+			if i < len(cluster) {
+				if next, _ := utf8.DecodeRuneInString(cluster[i:]); next == 0xFE0F && inTable(r, emojiForm) {
+					return width + 2
+				}
+			}
+			if r >= 0x1100 && startsGlyph(r) {
+				glyph = 0
+			}
 		}
+		w := c.RuneWidth(r)
 		if glyph >= 0 {
 			glyph += w
 		} else {
