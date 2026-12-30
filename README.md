@@ -20,6 +20,17 @@ NOTE: Latin letters that Unicode gives ambiguous East Asian width, such as
 set, as terminals draw them in CJK locales too. Other ambiguous characters
 such as `±`, `×` and `○` still take two cells there.
 
+`EastAsianWidth` is detected from the locale. To choose it yourself for some
+strings without changing the package-wide setting, use a `Condition`:
+
+```go
+c := runewidth.NewCondition()
+c.EastAsianWidth = false
+c.StringWidth("±") // 1
+c.EastAsianWidth = true
+c.StringWidth("±") // 2
+```
+
 
 Author
 ------
