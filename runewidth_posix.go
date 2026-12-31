@@ -18,7 +18,9 @@ func mblen(charset string) int {
 		return 4
 	case "eucjp":
 		return 3
-	case "euckr", "euccn", "sjis", "shiftjis", "cp932", "cp51932", "cp936", "cp949", "cp950", "big5", "big5hkscs", "gbk", "gb2312":
+	case "sjis", "shiftjis", "cp932", "csshiftjis", "ms932", "mskanji", "windows31j", "xsjis":
+		return 2
+	case "euckr", "euccn", "cp51932", "cp936", "cp949", "cp950", "big5", "big5hkscs", "gbk", "gb2312":
 		return 2
 	}
 	return 1
