@@ -144,6 +144,10 @@ func TestStrictWidthLUTPlanes(t *testing.T) {
 		t.Fatalf("a condition that reads no plane: width %d, planes built %v", w, built())
 	}
 	c := &Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+	// Cutting the directory name need not measure the rest of the filename.
+	if got := c.TruncateLeft("src/main_日本語.go", 4, ""); got != "main_日本語.go" || built() != [2]bool{} {
+		t.Fatalf("TruncateLeft returned %q, planes built %v", got, built())
+	}
 	if w := c.RuneWidth(0x3042); w != 2 || built() != [2]bool{true, false} {
 		t.Fatalf("EastAsianWidth = false: width %d, planes built %v", w, built())
 	}

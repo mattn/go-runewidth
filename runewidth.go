@@ -791,7 +791,7 @@ func (c *Condition) TruncateLeft(s string, w int, prefix string) string {
 	if w == 0 {
 		return prefix + s
 	}
-	if c.StringWidth(s) <= w {
+	if c.fits(s, w) {
 		return prefix
 	}
 
