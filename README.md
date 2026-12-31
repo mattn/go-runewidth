@@ -12,7 +12,7 @@ Usage
 -----
 
 ```go
-runewidth.StringWidth("つのだ☆HIRO❤️") == 14
+runewidth.StringWidth("つのだ☆HIRO❤️") // 13, or 14 when EastAsianWidth is true
 ```
 
 NOTE: Latin letters that Unicode gives ambiguous East Asian width, such as
