@@ -57,8 +57,12 @@ func isCJKLanguage(locale string) bool {
 		n++
 	}
 	switch locale[:n] {
-	case "ja", "ko", "zh":
+	case "ja", "ko", "zh", "cmn", "hak", "lzh", "yue":
 		return true
+	case "nan":
+		// glibc also ships nan_TW@latin, which uses romanized Min Nan.
+		_, modifier, _ := strings.Cut(locale[n:], "@")
+		return !strings.EqualFold(modifier, "latin")
 	}
 	return false
 }
