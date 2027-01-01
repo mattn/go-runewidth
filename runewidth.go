@@ -898,30 +898,54 @@ func (c *Condition) truncatePrefixRunes(s string, sw, w int) (int, bool) {
 	return 0, true
 }
 
+// Wrap only inserts newlines. Copy whole spans between them, and leave
+// the original string alone when there is no break to insert.
+type wrapBuffer struct {
+	s     string
+	w     int
+	start int
+	out   strings.Builder
+}
+
+func (b *wrapBuffer) breakAt(i int) {
+	// A break always follows at least one visible cluster.
+	if b.start == 0 {
+		b.out.Grow(len(b.s) + len(b.s)/max(b.w, 1) + 1)
+	}
+	b.out.WriteString(b.s[b.start:i])
+	b.out.WriteByte('\n')
+	b.start = i
+}
+
+func (b *wrapBuffer) finish() string {
+	if b.start == 0 {
+		return b.s
+	}
+	b.out.WriteString(b.s[b.start:])
+	return b.out.String()
+}
+
 // wrapRunes wraps s treating every rune as its own grapheme cluster, and
 // reports false without a result once it meets a rune that can join one.
 func (c *Condition) wrapRunes(s string, w int) (string, bool) {
 	width := 0
-	var out strings.Builder
-	out.Grow(len(s) + len(s)/max(w, 1) + 1)
-	for _, r := range s {
+	out := wrapBuffer{s: s, w: w}
+	for i, r := range s {
 		if isJoiner(r) {
 			return "", false
 		}
 		cw := c.RuneWidth(r)
 		if r == '\n' {
-			out.WriteRune(r)
 			width = 0
 			continue
 		}
 		if cw > 0 && width > 0 && width+cw > w {
-			out.WriteByte('\n')
+			out.breakAt(i)
 			width = 0
 		}
-		out.WriteRune(r)
 		width += cw
 	}
-	return out.String(), true
+	return out.finish(), true
 }
 
 // Wrap return string wrapped with w cells
@@ -932,39 +956,40 @@ func (c *Condition) Wrap(s string, w int) string {
 			return s
 		}
 		width := 0
+		// Keep the copy inline here. On very narrow lines calling
+		// breakAt for almost every byte costs more than the copy.
 		var out strings.Builder
-		// max keeps the capacity hint from dividing by zero when w is 0;
-		// a non-positive width puts every visible cluster on a line of its
-		// own.
-		out.Grow(len(s) + len(s)/max(w, 1) + 1)
+		start := 0
 		for i := 0; i < len(s); i++ {
 			b := s[i]
 			if b == '\n' {
-				out.WriteByte(b)
 				width = 0
 				continue
 			}
-			// CRLF is one cluster that ends the line, as on the
-			// segmenter, so it is never broken before.
-			if b == '\r' && i+1 < len(s) && s[i+1] == '\n' {
-				out.WriteString("\r\n")
-				width = 0
-				i++
+			// Only printable ASCII takes a cell. Skipping the CR also
+			// keeps CRLF together, since the LF resets the column.
+			if b < 0x20 || b == 0x7F {
 				continue
 			}
-			// Same rule as the StringWidth fast path: no ASCII byte is
-			// wide or ambiguous, so the flags in c cannot change this.
-			cw := 0
-			if b >= 0x20 && b != 0x7F {
-				cw = 1
-			}
-			if cw > 0 && width > 0 && width+cw > w {
+			if width > 0 && width >= w {
+				if start == 0 {
+					out.Grow(len(s) + len(s)/max(w, 1) + 1)
+				}
+				if i == start+1 {
+					out.WriteByte(s[start])
+				} else {
+					out.WriteString(s[start:i])
+				}
 				out.WriteByte('\n')
+				start = i
 				width = 0
 			}
-			out.WriteByte(b)
-			width += cw
+			width++
 		}
+		if start == 0 {
+			return s
+		}
+		out.WriteString(s[start:])
 		return out.String()
 	}
 	// In valid UTF-8, ASCII takes at most one cell and a wider rune
@@ -981,26 +1006,23 @@ func (c *Condition) Wrap(s string, w int) string {
 		return out
 	}
 	width := 0
-	var out strings.Builder
-	out.Grow(len(s) + len(s)/max(w, 1) + 1)
+	out := wrapBuffer{s: s, w: w}
 	g := graphemes.FromString(clusterText(s))
 	for g.Next() && g.Start() < len(s) {
 		cluster := g.Value()
 		// LF and CRLF are each a single cluster
 		if strings.HasSuffix(cluster, "\n") {
-			out.WriteString(cluster)
 			width = 0
 			continue
 		}
 		cw := c.graphemeWidth(cluster)
 		if cw > 0 && width > 0 && width+cw > w {
-			out.WriteByte('\n')
+			out.breakAt(g.Start())
 			width = 0
 		}
-		out.WriteString(cluster)
 		width += cw
 	}
-	return out.String()
+	return out.finish()
 }
 
 // FillLeft return string filled in left by spaces in w cells

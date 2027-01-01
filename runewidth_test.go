@@ -969,6 +969,20 @@ func TestStringWidthMatchesClusterLoop(t *testing.T) {
 	}
 }
 
+func TestWrapNoBreakAllocations(t *testing.T) {
+	// Each input is longer than 14 bytes, but every line fits in 14 cells.
+	c := &Condition{StrictEmojiNeutral: true}
+	for _, s := range []string{"first line\r\nsecond line", "吾輩は猫である", "📷 사진 보관함"} {
+		var got string
+		allocs := testing.AllocsPerRun(100, func() {
+			got = c.Wrap(s, 14)
+		})
+		if got != s || allocs != 0 {
+			t.Errorf("Wrap(%q, 14) = %q, %v allocations, want unchanged input and no allocations", s, got, allocs)
+		}
+	}
+}
+
 func TestWrapMatchesClusterLoop(t *testing.T) {
 	r := rand.New(rand.NewSource(2))
 	for _, c := range []*Condition{{}, {EastAsianWidth: true, StrictEmojiNeutral: true}} {
