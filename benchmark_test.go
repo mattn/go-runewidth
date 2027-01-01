@@ -285,3 +285,23 @@ func BenchmarkTruncatePrefix(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkFillRightWidth(b *testing.B) {
+	for _, tc := range []struct {
+		name, text string
+		width      int
+	}{
+		{"short", "hello", 10},
+		{"exact", "hello", 5},
+		{"ascii", strings.Repeat("abc", 1024), 20},
+		{"wide", strings.Repeat("世界", 512), 20},
+		{"clusters", strings.Repeat("👩🏽", 512), 20},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				benchStringSink = FillRight(tc.text, tc.width)
+			}
+		})
+	}
+}
