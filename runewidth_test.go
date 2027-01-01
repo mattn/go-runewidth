@@ -1232,3 +1232,20 @@ func TestEmojiPresentationSequence(t *testing.T) {
 		}
 	}
 }
+
+func TestFillMatchesStringWidth(t *testing.T) {
+	for _, c := range []*Condition{{}, {EastAsianWidth: true, StrictEmojiNeutral: true}} {
+		for _, s := range append(fastPathStrings(7, 2000), invalidPieces...) {
+			sw := c.StringWidth(s)
+			for _, w := range []int{0, sw - 1, sw, sw + 1, len(s)} {
+				padding := strings.Repeat(" ", max(0, w-sw))
+				if got := c.FillLeft(s, w); got != padding+s {
+					t.Fatalf("FillLeft(%q, %d) = %q, want %q", s, w, got, padding+s)
+				}
+				if got := c.FillRight(s, w); got != s+padding {
+					t.Fatalf("FillRight(%q, %d) = %q, want %q", s, w, got, s+padding)
+				}
+			}
+		}
+	}
+}

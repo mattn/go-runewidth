@@ -697,21 +697,26 @@ func (c *Condition) runeWidthSum(s string) (int, bool) {
 	return width, true
 }
 
-// fits reports whether StringWidth(s) <= w. A string longer than w bytes is
-// measured only until the width passes w: widths are never negative, so the
-// rest of s cannot bring it back.
+// fits reports whether StringWidth(s) <= w.
 func (c *Condition) fits(s string, w int) bool {
+	return c.widthThrough(s, w) <= w
+}
+
+// widthThrough returns StringWidth(s) if it is at most w, or a width greater
+// than w otherwise. Once the width exceeds w, neither padding nor a fit
+// check needs to measure the rest of the string.
+func (c *Condition) widthThrough(s string, w int) int {
 	if c == nil || len(s) <= w {
 		// A nil c keeps to what StringWidth does with it, and a string this
 		// short has little to gain from stopping early.
-		return c.StringWidth(s) <= w
+		return c.StringWidth(s)
 	}
 	// ASCII first, by the rule of the fast path of StringWidth.
 	width, i := 0, 0
 	for ; i < len(s) && s[i] < utf8.RuneSelf; i++ {
 		if b := s[i]; b >= 0x20 && b != 0x7F {
 			if width++; width > w {
-				return false
+				return width
 			}
 		}
 	}
@@ -722,16 +727,16 @@ func (c *Condition) fits(s string, w int) bool {
 			g := graphemes.FromString(clusterText(s))
 			for g.Next() && g.Start() < len(s) {
 				if width += c.graphemeWidth(g.Value()); width > w {
-					return false
+					return width
 				}
 			}
-			return true
+			return width
 		}
 		if width += c.RuneWidth(r); width > w {
-			return false
+			return width
 		}
 	}
-	return width <= w
+	return width
 }
 
 // Truncate return string truncated with w cells
@@ -1005,7 +1010,7 @@ func (c *Condition) Wrap(s string, w int) string {
 
 // FillLeft return string filled in left by spaces in w cells
 func (c *Condition) FillLeft(s string, w int) string {
-	width := c.StringWidth(s)
+	width := c.widthThrough(s, w)
 	if w > width {
 		return strings.Repeat(" ", w-width) + s
 	}
@@ -1014,7 +1019,7 @@ func (c *Condition) FillLeft(s string, w int) string {
 
 // FillRight return string filled in left by spaces in w cells
 func (c *Condition) FillRight(s string, w int) string {
-	width := c.StringWidth(s)
+	width := c.widthThrough(s, w)
 	if w > width {
 		return s + strings.Repeat(" ", w-width)
 	}
